@@ -7,6 +7,7 @@ import { theme } from '../theme/colors';
 import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import RingsListScreen from '../screens/RingsListScreen';
 import ManageUsersScreen from '../screens/ManageUsersScreen';
+import LocationsMonitoringScreen from '../screens/LocationsMonitoringScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -50,6 +51,14 @@ export const AdminTabNavigator = () => {
         options={{
           tabBarLabel: 'Home',
           tabBarIcon: renderTabIcon('home', 'home'),
+        }}
+      />
+      <Tab.Screen
+        name="LocationsTab"
+        component={LocationsMonitoringScreen}
+        options={{
+          tabBarLabel: 'Locations',
+          tabBarIcon: renderTabIcon('location', 'location'),
         }}
       />
       <Tab.Screen

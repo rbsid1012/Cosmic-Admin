@@ -12,10 +12,16 @@ import AdminLoginScreen from '../screens/AdminLoginScreen';
 import UserDetailsScreen from '../screens/UserDetailsScreen';
 import RingDetailsScreen from '../screens/RingDetailsScreen';
 import AdminLogsScreen from '../screens/AdminLogsScreen';
+import CustomerLogsScreen from '../screens/CustomerLogsScreen';
+import AdminAccessControlScreen from '../screens/AdminAccessControlScreen';
+import AddSubAdminScreen from '../screens/AddSubAdminScreen';
+import PermissionDetailScreen from '../screens/PermissionDetailScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import UsersListScreen from '../screens/UsersListScreen';
 import RingsListScreen from '../screens/RingsListScreen';
 import PaymentsManagementScreen from '../screens/PaymentsManagementScreen';
+import LocationsMonitoringScreen from '../screens/LocationsMonitoringScreen';
+import LocationDetailScreen from '../screens/LocationDetailScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -106,10 +112,52 @@ export const AppNavigator = () => {
               }}
             />
             <Stack.Screen 
+              name="CustomerLogs" 
+              component={CustomerLogsScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Customer Activity Logs" />,
+              }}
+            />
+            <Stack.Screen 
+              name="AdminAccessControl" 
+              component={AdminAccessControlScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Admin Access Control" />,
+              }}
+            />
+            <Stack.Screen 
+              name="AddSubAdmin" 
+              component={AddSubAdminScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Add Sub-Admin" />,
+              }}
+            />
+            <Stack.Screen 
+              name="PermissionDetail" 
+              component={PermissionDetailScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Edit Permissions" />,
+              }}
+            />
+            <Stack.Screen 
               name="Settings" 
               component={SettingsScreen}
               options={{
                 headerTitle: () => <CustomHeader title="Admin Settings" />,
+              }}
+            />
+            <Stack.Screen 
+              name="LocationsMonitoring" 
+              component={LocationsMonitoringScreen}
+              options={{
+                headerShown: false,
+              }}
+            />
+            <Stack.Screen 
+              name="LocationDetail" 
+              component={LocationDetailScreen}
+              options={{
+                headerShown: false,
               }}
             />
           </Stack.Group>

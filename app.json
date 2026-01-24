@@ -17,10 +17,10 @@
             "newArchEnabled": false
           }
         }
-      ]
+      ],
+      "expo-font"
     ],
     "ios": {
-      "supportsTabletMode": true,
       "bundleIdentifier": "com.cosmicattire.admin"
     },
     "android": {

@@ -729,6 +729,112 @@ class APIClient {
       message: otp.length === 6 ? 'OTP verified' : 'Invalid OTP',
     };
   };
-}
+
+  // ============================================
+  // IAM (IDENTITY & ACCESS MANAGEMENT) ENDPOINTS
+  // ============================================
+
+  getSubAdmins = async () => {
+    await this.delay();
+    return {
+      status: 'success',
+      data: [
+        {
+          id: 'sub_admin_001',
+          name: 'John Manager',
+          full_name: 'John Manager',
+          email: 'john.manager@email.com',
+          role: 'SUB_ADMIN',
+          status: 'active',
+        },
+        {
+          id: 'sub_admin_002',
+          name: 'Emma Supervisor',
+          full_name: 'Emma Supervisor',
+          email: 'emma.supervisor@email.com',
+          role: 'SUB_ADMIN',
+          status: 'active',
+        },
+      ],
+    };
+  };
+
+  createSubAdmin = async (subAdminData) => {
+    await this.delay(800);
+    // In production: Create user in Supabase Auth and set role in profiles table
+    // Send email with temporary password and force reset on first login
+    const { full_name, email, role } = subAdminData;
+
+    if (!full_name || !email || role !== 'SUB_ADMIN') {
+      return {
+        status: 'error',
+        message: 'Invalid sub-admin data',
+      };
+    }
+
+    return {
+      status: 'success',
+      message: 'Sub-admin created successfully',
+      data: {
+        id: `sub_admin_${Date.now()}`,
+        name: full_name,
+        full_name,
+        email,
+        role: 'SUB_ADMIN',
+        status: 'active',
+      },
+    };
+  };
+
+  getAdminPermissions = async (userId) => {
+    await this.delay();
+    // In production: Fetch from admin_permissions table linked by user_id
+    if (!userId) {
+      return {
+        status: 'error',
+        message: 'User ID required',
+      };
+    }
+
+    return {
+      status: 'success',
+      data: {
+        user: {
+          id: userId,
+          name: 'Sub-Admin User',
+          full_name: 'Sub-Admin User',
+          email: 'subadmin@email.com',
+        },
+        permissions: {
+          can_view_users: true,
+          can_view_logs: true,
+          can_manage_rings: false,
+          can_block_ring: false,
+          can_unblock_ring: false,
+          can_view_payments: true,
+        },
+      },
+    };
+  };
+
+  updateAdminPermissions = async (userId, permissions) => {
+    await this.delay(600);
+    // In production: Update admin_permissions table with new permissions
+    if (!userId || !permissions) {
+      return {
+        status: 'error',
+        message: 'Invalid permission data',
+      };
+    }
+
+    return {
+      status: 'success',
+      message: 'Permissions updated successfully',
+      data: {
+        userId,
+        permissions,
+      },
+    };
+  };}
 
 export const apiClient = new APIClient();

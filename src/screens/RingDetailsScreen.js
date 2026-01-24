@@ -87,43 +87,51 @@ export default function RingDetailsScreen({ route, navigation }) {
       </Card>
 
       {/* Owner Info */}
-      <SectionHeader title="Current Owner" />
-      <Card>
-        <InfoRow label="Name" value={ring.owner.name} />
-        <InfoRow label="Email" value={ring.owner.email} />
-        <InfoRow label="User ID" value={ring.owner.id} copyable />
-      </Card>
+      {(ring.owner || ring.userName) && (
+        <>
+          <SectionHeader title="Current Owner" />
+          <Card>
+            <InfoRow label="Name" value={ring.owner?.name || ring.userName || 'N/A'} />
+            <InfoRow label="Email" value={ring.owner?.email || ring.userEmail || 'N/A'} />
+            <InfoRow label="User ID" value={ring.owner?.id || ring.userId || 'N/A'} copyable />
+          </Card>
+        </>
+      )}
 
       {/* Capabilities */}
-      <SectionHeader title="Capabilities" />
-      <Card>
-        <View style={styles.capabilityList}>
-          <View style={styles.capabilityItem}>
-            <Text style={styles.capabilityIcon}>
-              {ring.capabilities.nfc ? '✓' : '✗'}
-            </Text>
-            <Text style={styles.capabilityText}>NFC</Text>
-          </View>
-          <View style={styles.capabilityItem}>
-            <Text style={styles.capabilityIcon}>
-              {ring.capabilities.ble ? '✓' : '✗'}
-            </Text>
-            <Text style={styles.capabilityText}>Bluetooth LE</Text>
-          </View>
-          <View style={styles.capabilityItem}>
-            <Text style={styles.capabilityIcon}>
-              {ring.capabilities.payments ? '✓' : '✗'}
-            </Text>
-            <Text style={styles.capabilityText}>Payments</Text>
-          </View>
-          <View style={styles.capabilityItem}>
-            <Text style={styles.capabilityIcon}>
-              {ring.capabilities.healthTracking ? '✓' : '✗'}
-            </Text>
-            <Text style={styles.capabilityText}>Health Tracking</Text>
-          </View>
-        </View>
-      </Card>
+      {ring.capabilities && (
+        <>
+          <SectionHeader title="Capabilities" />
+          <Card>
+            <View style={styles.capabilityList}>
+              <View style={styles.capabilityItem}>
+                <Text style={styles.capabilityIcon}>
+                  {ring.capabilities.nfc ? '✓' : '✗'}
+                </Text>
+                <Text style={styles.capabilityText}>NFC</Text>
+              </View>
+              <View style={styles.capabilityItem}>
+                <Text style={styles.capabilityIcon}>
+                  {ring.capabilities.ble ? '✓' : '✗'}
+                </Text>
+                <Text style={styles.capabilityText}>Bluetooth LE</Text>
+              </View>
+              <View style={styles.capabilityItem}>
+                <Text style={styles.capabilityIcon}>
+                  {ring.capabilities.payments ? '✓' : '✗'}
+                </Text>
+                <Text style={styles.capabilityText}>Payments</Text>
+              </View>
+              <View style={styles.capabilityItem}>
+                <Text style={styles.capabilityIcon}>
+                  {ring.capabilities.healthTracking ? '✓' : '✗'}
+                </Text>
+                <Text style={styles.capabilityText}>Health Tracking</Text>
+              </View>
+            </View>
+          </Card>
+        </>
+      )}
 
       {/* Block History */}
       {ring.blockHistory && ring.blockHistory.length > 0 && (

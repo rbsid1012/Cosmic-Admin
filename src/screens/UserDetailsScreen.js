@@ -39,7 +39,6 @@ export default function UserDetailsScreen({ route, navigation }) {
       type: actionType,
       data: {
         userId: user.id,
-        userName: user.name,
       },
     });
     setShowActionDialog(true);

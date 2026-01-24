@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Alert } from 'react-native';
+import { View, StyleSheet, Alert, Text } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { ScreenWrapper } from '../components/ScreenWrapper';
 import { Card } from '../components/Card';
@@ -9,6 +9,7 @@ import { theme } from '../theme/colors';
 
 export default function SettingsScreen({ navigation }) {
   const { state, signOut } = useAuth();
+  const isAdmin = state?.user?.role === 'ADMIN' || state?.user?.role === 'SUPER_ADMIN';
 
   const handleLogout = async () => {
     try {
@@ -41,6 +42,10 @@ export default function SettingsScreen({ navigation }) {
     } catch (e) {
       console.warn('Alert error:', e);
     }
+  };
+
+  const handleAdminAccess = () => {
+    navigation.navigate('AdminAccessControl');
   };
 
   return (
@@ -87,6 +92,17 @@ export default function SettingsScreen({ navigation }) {
         />
       </Card>
 
+      {/* Identity & Access Management (Admin only) */}
+      {isAdmin && (
+        <>
+          <SectionHeader title="Security & Access" />
+          <Card onPress={handleAdminAccess} pressable>
+            <Text style={styles.itemTitle}>Admin Access Control</Text>
+            <Text style={styles.itemSubtitle}>Manage sub-admins & permissions</Text>
+          </Card>
+        </>
+      )}
+
       {/* About */}
       <SectionHeader title="About" />
       <Card>
@@ -123,5 +139,15 @@ const styles = StyleSheet.create({
   footer: {
     marginTop: theme.spacing.xl,
     opacity: 0.6,
+  },
+  itemTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fonts.sizes.md,
+    fontWeight: '600',
+    marginBottom: theme.spacing.xs,
+  },
+  itemSubtitle: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.fonts.sizes.sm,
   },
 });
