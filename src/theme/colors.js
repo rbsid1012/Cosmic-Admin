@@ -1,40 +1,39 @@
 export const theme = {
   colors: {
-    // Primary
-    primary: '#6366f1', // Indigo
-    primaryDark: '#4f46e5',
-    
-    // Background
-    background: '#1a1a2e',
-    surfacePrimary: '#16213e',
-    surfaceSecondary: '#0f3460',
-    surfaceTertiary: '#e94560',
-    
-    // Text
-    textPrimary: '#ffffff',
-    textSecondary: '#a1a1a1',
-    textTertiary: '#777777',
-    
-    // Status colors
-    success: '#10b981',
-    successLight: '#d1fae5',
-    warning: '#f59e0b',
-    warningLight: '#fef3c7',
-    error: '#ef4444',
-    errorLight: '#fee2e2',
-    info: '#3b82f6',
-    infoLight: '#dbeafe',
-    
+    // Core palette (mandatory)
+    background: '#1F2937',
+    card: '#111827',
+    eggshell: '#F7F4DC',
+    primary: '#D64541',
+    primaryDark: '#D64541',
+    mutedBronze: '#BFA668',
+    textPrimary: '#F7F4DC',
+    textSecondary: 'rgba(247,244,220,0.7)',
+    textTertiary: 'rgba(247,244,220,0.7)',
+    border: 'rgba(255,255,255,0.08)',
+    borderLight: 'rgba(255,255,255,0.08)',
+
+    // Surface mapping
+    surfacePrimary: '#1F2937',
+    surfaceSecondary: '#111827',
+    surfaceTertiary: '#111827',
+
+    // Status mapping (kept within palette)
+    success: '#BFA668',
+    successLight: '#BFA668',
+    warning: '#D64541',
+    warningLight: '#D64541',
+    error: '#D64541',
+    errorLight: '#D64541',
+    info: '#BFA668',
+    infoLight: '#BFA668',
+
     // State colors
-    active: '#22c55e',
-    inactive: '#6b7280',
-    blocked: '#ef4444',
-    blocked_admin: '#dc2626',
-    
-    // Borders
-    border: '#2d2d44',
-    borderLight: '#3d3d54',
-    
+    active: '#BFA668',
+    inactive: 'rgba(247,244,220,0.7)',
+    blocked: '#D64541',
+    blocked_admin: '#D64541',
+
     // Overlay
     overlay: 'rgba(0, 0, 0, 0.5)',
     overlayDark: 'rgba(0, 0, 0, 0.8)',

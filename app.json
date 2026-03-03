@@ -26,6 +26,10 @@
     "android": {
       "package": "com.cosmicattire.admin"
     },
-    "web": {}
+    "web": {},
+    "updates": {
+      "enabled": false,
+      "checkAutomatically": "ON_ERROR_RECOVERY"
+    }
   }
 }

@@ -5,8 +5,8 @@ import { theme } from '../theme/colors';
 const CustomHeader = ({ title }) => {
   return (
     <View style={styles.container}>
-      <Image 
-        source={require('../../assets/1.jpeg')}
+      <Image
+        source={require('../../assets/images/1.jpeg')}
         style={styles.logo}
         resizeMode="contain"
       />

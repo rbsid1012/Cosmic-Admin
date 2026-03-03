@@ -10,8 +10,9 @@ export default function AdminLoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errors, setErrors] = useState({});
-  const { signIn } = useAuth();
+  const { signIn, signInWithGoogle } = useAuth();
 
   const handleLogin = async () => {
     setErrors({});
@@ -36,6 +37,20 @@ export default function AdminLoginScreen() {
     }
   };
 
+  const handleGoogleLogin = async () => {
+    setErrors({});
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      Alert.alert('Google Sign-In Failed', error.message || 'Unable to sign in with Google');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const isBusy = loading || googleLoading;
+
   return (
     <KeyboardAvoidingView 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -57,6 +72,7 @@ export default function AdminLoginScreen() {
             <Text style={styles.demoTitle}>Demo Credentials</Text>
             <Text style={styles.demoText}>Email: admin@cosmicattire.com</Text>
             <Text style={styles.demoText}>Password: AdminPass@2025</Text>
+            <Text style={styles.demoText}>Google: admin@cosmicattire.com</Text>
           </View>
 
           {/* Form */}
@@ -85,9 +101,25 @@ export default function AdminLoginScreen() {
               title={loading ? 'Logging in...' : 'Sign In as Admin'}
               onPress={handleLogin}
               loading={loading}
-              disabled={loading}
+              disabled={isBusy}
               size="lg"
               style={styles.loginButton}
+            />
+
+            <View style={styles.orRow}>
+              <View style={styles.orLine} />
+              <Text style={styles.orText}>OR</Text>
+              <View style={styles.orLine} />
+            </View>
+
+            <Button
+              title={googleLoading ? 'Signing in with Google...' : 'Sign In with Google'}
+              onPress={handleGoogleLogin}
+              loading={googleLoading}
+              disabled={isBusy}
+              variant="secondary"
+              size="lg"
+              style={styles.googleButton}
             />
           </View>
 
@@ -166,6 +198,26 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xl,
   },
   loginButton: {
+    marginTop: theme.spacing.lg,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: theme.spacing.lg,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: theme.colors.borderLight,
+  },
+  orText: {
+    marginHorizontal: theme.spacing.md,
+    color: theme.colors.textTertiary,
+    fontSize: theme.fonts.sizes.sm,
+    fontWeight: '600',
+    letterSpacing: 1,
+  },
+  googleButton: {
     marginTop: theme.spacing.lg,
   },
   warningBox: {

@@ -2,16 +2,43 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme/colors';
+import { useAuth } from '../context/AuthContext';
 
 // Screens
 import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import RingsListScreen from '../screens/RingsListScreen';
 import ManageUsersScreen from '../screens/ManageUsersScreen';
-import LocationsMonitoringScreen from '../screens/LocationsMonitoringScreen';
+import PaymentsManagementScreen from '../screens/PaymentsManagementScreen';
+import RoleManagementScreen from '../screens/RoleManagementScreen';
+import ESummitDashboard from '../screens/ESummitDashboard';
+
+const LogoutScreen = () => {
+  const { signOut } = useAuth();
+
+  React.useEffect(() => {
+    const runLogout = async () => {
+      try {
+        await signOut?.();
+      } catch (e) {
+        console.error('Logout error:', e);
+      }
+    };
+
+    runLogout();
+  }, [signOut]);
+
+  return null;
+};
 
 const Tab = createBottomTabNavigator();
 
 export const AdminTabNavigator = () => {
+  const { state } = useAuth();
+  const role = state.user?.role?.toLowerCase?.() || '';
+  const isSuperAdmin = role === 'super_admin';
+  const isCoAdmin = role === 'co_admin';
+  const isSubAdmin = role === 'sub_admin';
+  const isESummitAdmin = role === 'e_summit_admin';
   const safeTabConfig = {
     screenOptions: {
       headerShown: false,
@@ -45,38 +72,83 @@ export const AdminTabNavigator = () => {
 
   return (
     <Tab.Navigator screenOptions={safeTabConfig.screenOptions}>
-      <Tab.Screen
-        name="HomeTab"
-        component={AdminDashboardScreen}
-        options={{
-          tabBarLabel: 'Home',
-          tabBarIcon: renderTabIcon('home', 'home'),
-        }}
-      />
-      <Tab.Screen
-        name="LocationsTab"
-        component={LocationsMonitoringScreen}
-        options={{
-          tabBarLabel: 'Locations',
-          tabBarIcon: renderTabIcon('location', 'location'),
-        }}
-      />
-      <Tab.Screen
-        name="RingTab"
-        component={RingsListScreen}
-        options={{
-          tabBarLabel: 'Ring',
-          tabBarIcon: renderTabIcon('ring', 'radio-button-on'),
-        }}
-      />
-      <Tab.Screen
-        name="ManageUsersTab"
-        component={ManageUsersScreen}
-        options={{
-          tabBarLabel: 'Manage Users',
-          tabBarIcon: renderTabIcon('users', 'settings'),
-        }}
-      />
+      {(isSuperAdmin || isCoAdmin || isSubAdmin) && (
+        <Tab.Screen
+          name="HomeTab"
+          component={AdminDashboardScreen}
+          options={{
+            tabBarLabel: 'Dashboard',
+            tabBarIcon: renderTabIcon('home', 'home'),
+          }}
+        />
+      )}
+
+      {(isSuperAdmin || isCoAdmin) && (
+        <Tab.Screen
+          name="ManageUsersTab"
+          component={ManageUsersScreen}
+          options={{
+            tabBarLabel: 'Users',
+            tabBarIcon: renderTabIcon('users', 'people'),
+          }}
+        />
+      )}
+
+      {(isSuperAdmin || isCoAdmin) && (
+        <Tab.Screen
+          name="RingTab"
+          component={RingsListScreen}
+          options={{
+            tabBarLabel: 'Rings',
+            tabBarIcon: renderTabIcon('ring', 'radio-button-on'),
+          }}
+        />
+      )}
+
+      {(isSuperAdmin || isCoAdmin) && (
+        <Tab.Screen
+          name="TransactionsTab"
+          component={PaymentsManagementScreen}
+          options={{
+            tabBarLabel: 'Transactions',
+            tabBarIcon: renderTabIcon('cash', 'cash-outline'),
+          }}
+        />
+      )}
+
+      {isSuperAdmin && (
+        <Tab.Screen
+          name="RoleManagementTab"
+          component={RoleManagementScreen}
+          options={{
+            tabBarLabel: 'Role Mgmt',
+            tabBarIcon: renderTabIcon('roles', 'shield-checkmark'),
+          }}
+        />
+      )}
+
+      {(isSuperAdmin || isESummitAdmin) && (
+        <Tab.Screen
+          name="ESummitDashboardTab"
+          component={ESummitDashboard}
+          options={{
+            tabBarLabel: 'E-Summit',
+            tabBarIcon: renderTabIcon('esummit', 'analytics'),
+          }}
+        />
+      )}
+
+      {isESummitAdmin && (
+        <Tab.Screen
+          name="LogoutTab"
+          component={LogoutScreen}
+          options={{
+            tabBarLabel: 'Logout',
+            tabBarIcon: renderTabIcon('logout', 'log-out'),
+          }}
+        />
+      )}
+
     </Tab.Navigator>
   );
 };

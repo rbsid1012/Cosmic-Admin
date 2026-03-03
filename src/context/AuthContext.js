@@ -6,6 +6,71 @@ export const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [state, dispatch] = React.useReducer(authReducer, initialState);
 
+  const ROLE_PERMISSIONS = {
+    super_admin: [
+      'user:read',
+      'user:write',
+      'user:suspend',
+      'ring:read',
+      'ring:write',
+      'ring:override',
+      'wallet:read',
+      'wallet:write',
+      'logs:read',
+      'role:manage',
+      'esummit:read',
+    ],
+    co_admin: [
+      'user:read',
+      'user:write',
+      'user:suspend',
+      'ring:read',
+      'ring:write',
+      'wallet:read',
+      'wallet:write',
+      'logs:read',
+    ],
+    sub_admin: [
+      'dashboard:read',
+    ],
+    e_summit_admin: [
+      'esummit:read',
+    ],
+  };
+
+  const normalizeRole = (role) => role?.toLowerCase?.() || '';
+  const resolvePermissions = (role) => ROLE_PERMISSIONS[normalizeRole(role)] || [];
+  const canAssignRole = (currentRole, targetRole) => {
+    const safeCurrent = normalizeRole(currentRole);
+    const safeTarget = normalizeRole(targetRole);
+    if (safeCurrent === 'super_admin') return true;
+    if (safeCurrent === 'co_admin') return safeTarget === 'sub_admin';
+    return false;
+  };
+
+  const buildAdminData = ({ email, role, name, provider }) => ({
+    id: 'admin_' + Date.now(),
+    email: email,
+    name: name || email.split('@')[0],
+    role: normalizeRole(role) || 'sub_admin',
+    permissions: resolvePermissions(role),
+    loginTime: new Date().toISOString(),
+    authProvider: provider || 'password',
+  });
+
+  const persistSession = async (adminData, provider = 'password') => {
+    const token =
+      'admin_token_' +
+      provider +
+      '_' +
+      Date.now() +
+      '_' +
+      Math.random().toString(36).substr(2, 9);
+
+    await AsyncStorage.setItem('adminToken', token);
+    await AsyncStorage.setItem('adminData', JSON.stringify(adminData));
+  };
+
   useEffect(() => {
     bootstrapAsync();
   }, []);
@@ -43,8 +108,10 @@ export const AuthProvider = ({ children }) => {
 
         // Only allow admin credentials (for demo)
         const adminAccounts = [
-          { email: 'admin@cosmicattire.com', password: 'AdminPass@2025' },
-          { email: 'admin@cosmic.io', password: 'SecureAdmin#123' },
+          { email: 'super@cosmic.io', password: 'SuperAdmin#123', role: 'super_admin' },
+          { email: 'coadmin@cosmic.io', password: 'CoAdmin#123', role: 'co_admin' },
+          { email: 'subadmin@cosmic.io', password: 'SubAdmin#123', role: 'sub_admin' },
+          { email: 'esummit@cosmic.io', password: 'ESummit#123', role: 'e_summit_admin' },
         ];
 
         const validAdmin = adminAccounts.find(
@@ -55,21 +122,45 @@ export const AuthProvider = ({ children }) => {
           throw new Error('Invalid admin credentials. User app credentials are not accepted.');
         }
 
-        // Generate mock token and admin data
-        const adminData = {
-          id: 'admin_' + Date.now(),
-          email: email,
-          name: email.split('@')[0],
-          role: 'ADMIN',
-          permissions: ['user:read', 'user:write', 'user:suspend', 'ring:read', 'ring:write', 'ring:override', 'wallet:read', 'wallet:write', 'logs:read'],
-          loginTime: new Date().toISOString(),
+        const adminData = buildAdminData({
+          email,
+          role: validAdmin?.role,
+          provider: 'password',
+        });
+
+        await persistSession(adminData, 'password');
+
+        dispatch({
+          type: 'SIGN_IN_SUCCESS',
+          payload: adminData,
+        });
+      },
+
+      signInWithGoogle: async () => {
+        // Mock Google sign-in (replace with real provider flow)
+        const googleAdmins = [
+          { email: 'admin@cosmicattire.com', role: 'super_admin', name: 'Cosmic Admin' },
+        ];
+
+        const googleProfile = {
+          email: 'admin@cosmicattire.com',
+          name: 'Cosmic Admin',
         };
 
-        const token = 'admin_token_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        const allowedAdmin = googleAdmins.find(admin => admin.email === googleProfile.email);
 
-        // Store securely
-        await AsyncStorage.setItem('adminToken', token);
-        await AsyncStorage.setItem('adminData', JSON.stringify(adminData));
+        if (!allowedAdmin) {
+          throw new Error('Google account is not authorized for admin access.');
+        }
+
+        const adminData = buildAdminData({
+          email: allowedAdmin.email,
+          role: allowedAdmin.role,
+          name: allowedAdmin.name,
+          provider: 'google',
+        });
+
+        await persistSession(adminData, 'google');
 
         dispatch({
           type: 'SIGN_IN_SUCCESS',
@@ -92,8 +183,16 @@ export const AuthProvider = ({ children }) => {
         // Admins cannot self-register
         throw new Error('Admin accounts must be created by system administrators.');
       },
+      hasPermission: (permission) => {
+        const safePermissions = state.user?.permissions || [];
+        return safePermissions.includes(permission || '');
+      },
+      hasRole: (role) => {
+        return normalizeRole(state.user?.role) === normalizeRole(role);
+      },
+      canAssignRole: (targetRole) => canAssignRole(state.user?.role, targetRole),
     }),
-    []
+    [state.user]
   );
 
   return (
