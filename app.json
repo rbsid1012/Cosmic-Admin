@@ -18,7 +18,9 @@
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging"
     ],
     "ios": {
       "bundleIdentifier": "com.cosmicattire.admin"
@@ -31,6 +33,11 @@
     "updates": {
       "enabled": false,
       "checkAutomatically": "ON_ERROR_RECOVERY"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4ef5dfb1-43b3-4f23-8d05-0b217d7c5e45"
+      }
     }
   }
 }
