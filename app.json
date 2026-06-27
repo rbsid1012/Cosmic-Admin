@@ -24,7 +24,8 @@
       "bundleIdentifier": "com.cosmicattire.admin"
     },
     "android": {
-      "package": "com.cosmicattire.admin"
+      "package": "com.cosmicattire.admin",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {},
     "updates": {
