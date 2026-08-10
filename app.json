@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "COSMIC ATTIRE Admin",
+    "slug": "cosmic-attire-admin",
+    "version": "1.0.0",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "newArchEnabled": false
+          },
+          "ios": {
+            "newArchEnabled": false
+          }
+        }
+      ],
+      "expo-font"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.cosmicattire.admin"
+    },
+    "android": {
+      "package": "com.cosmicattire.admin"
+    },
+    "web": {},
+    "updates": {
+      "enabled": false,
+      "checkAutomatically": "ON_ERROR_RECOVERY"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c5236f49-9bd7-46aa-af20-dd8ba2185b52"
+      }
+    },
+    "owner": "sid-test"
+  }
+}
