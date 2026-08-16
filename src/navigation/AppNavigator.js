@@ -13,9 +13,8 @@ import UserDetailsScreen from '../screens/UserDetailsScreen';
 import RingDetailsScreen from '../screens/RingDetailsScreen';
 import AdminLogsScreen from '../screens/AdminLogsScreen';
 import CustomerLogsScreen from '../screens/CustomerLogsScreen';
-import AdminAccessControlScreen from '../screens/AdminAccessControlScreen';
-import AddSubAdminScreen from '../screens/AddSubAdminScreen';
-import PermissionDetailScreen from '../screens/PermissionDetailScreen';
+import DomainsScreen from '../screens/DomainsScreen';
+import DomainDetailScreen from '../screens/DomainDetailScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import UsersListScreen from '../screens/UsersListScreen';
 import RingsListScreen from '../screens/RingsListScreen';
@@ -26,9 +25,15 @@ import AdminRosterScreen from '../screens/AdminRosterScreen';
 import AdminReportScreen from '../screens/AdminReportScreen';
 import WorkshopSlotsScreen from '../screens/WorkshopSlotsScreen';
 import ReaderAssignmentScreen from '../screens/ReaderAssignmentScreen';
+import ReadersScreen from '../screens/ReadersScreen';
+import ReaderDetailScreen from '../screens/ReaderDetailScreen';
 import ProducthonSettingsScreen from '../screens/ProducthonSettingsScreen';
+import ProducthonEconomyScreen from '../screens/ProducthonEconomyScreen';
 import ChatModerationScreen from '../screens/ChatModerationScreen';
 import ShopCatalogScreen from '../screens/ShopCatalogScreen';
+import SendNotificationScreen from '../screens/SendNotificationScreen';
+import ComplaintsScreen from '../screens/ComplaintsScreen';
+import WorkshopCodesScreen from '../screens/WorkshopCodesScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -128,29 +133,22 @@ export const AppNavigator = () => {
                 headerTitle: () => <CustomHeader title="Customer Activity Logs" />,
               }}
             />
-            <Stack.Screen 
-              name="AdminAccessControl" 
-              component={AdminAccessControlScreen}
+            <Stack.Screen
+              name="Domains"
+              component={DomainsScreen}
               options={{
-                headerTitle: () => <CustomHeader title="Admin Access Control" />,
+                headerTitle: () => <CustomHeader title="Domains" />,
               }}
             />
-            <Stack.Screen 
-              name="AddSubAdmin" 
-              component={AddSubAdminScreen}
+            <Stack.Screen
+              name="DomainDetail"
+              component={DomainDetailScreen}
               options={{
-                headerTitle: () => <CustomHeader title="Add Sub-Admin" />,
+                headerTitle: () => <CustomHeader title="Domain" />,
               }}
             />
-            <Stack.Screen 
-              name="PermissionDetail" 
-              component={PermissionDetailScreen}
-              options={{
-                headerTitle: () => <CustomHeader title="Edit Permissions" />,
-              }}
-            />
-            <Stack.Screen 
-              name="Settings" 
+            <Stack.Screen
+              name="Settings"
               component={SettingsScreen}
               options={{
                 headerTitle: () => <CustomHeader title="Admin Settings" />,
@@ -185,10 +183,31 @@ export const AppNavigator = () => {
               }}
             />
             <Stack.Screen
+              name="Readers"
+              component={ReadersScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Readers" />,
+              }}
+            />
+            <Stack.Screen
+              name="ReaderDetail"
+              component={ReaderDetailScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Reader Detail" />,
+              }}
+            />
+            <Stack.Screen
               name="ProducthonSettings"
               component={ProducthonSettingsScreen}
               options={{
                 headerTitle: () => <CustomHeader title="Producthon Settings" />,
+              }}
+            />
+            <Stack.Screen
+              name="ProducthonEconomy"
+              component={ProducthonEconomyScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Producthon Economy" />,
               }}
             />
             <Stack.Screen
@@ -203,6 +222,27 @@ export const AppNavigator = () => {
               component={ShopCatalogScreen}
               options={{
                 headerTitle: () => <CustomHeader title="Shop Catalog" />,
+              }}
+            />
+            <Stack.Screen
+              name="SendNotification"
+              component={SendNotificationScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Send Notification" />,
+              }}
+            />
+            <Stack.Screen
+              name="Complaints"
+              component={ComplaintsScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Complaints" />,
+              }}
+            />
+            <Stack.Screen
+              name="WorkshopCodes"
+              component={WorkshopCodesScreen}
+              options={{
+                headerTitle: () => <CustomHeader title="Workshop Codes" />,
               }}
             />
             <Stack.Screen

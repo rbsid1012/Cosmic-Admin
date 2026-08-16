@@ -16,13 +16,19 @@ const PRODUCTHON_LINKS = [
   { key: 'ProducthonSettings', title: 'Producthon Settings', subtitle: 'World chat toggle & schedule', icon: 'settings-outline' },
   { key: 'ChatModeration', title: 'Chat Moderation', subtitle: 'Hide messages, mute users', icon: 'chatbubbles-outline' },
   { key: 'ShopCatalog', title: 'Shop Catalog', subtitle: 'Manage redeemable items', icon: 'pricetags-outline' },
+  { key: 'WorkshopCodes', title: 'Workshop Codes', subtitle: 'Issue skill-point redemption codes', icon: 'ticket-outline' },
 ];
 
-const ProducthonLinks = ({ navigation }) => (
+const PLATFORM_LINKS = [
+  { key: 'SendNotification', title: 'Send Notification', subtitle: 'Broadcast to every user', icon: 'megaphone-outline' },
+  { key: 'Complaints', title: 'Complaints', subtitle: 'Review and resolve reports', icon: 'alert-circle-outline' },
+];
+
+const LinksGrid = ({ navigation, title, subtitle, links }) => (
   <View style={styles.linksSection}>
-    <SectionHeader title="Producthon Admin" subtitle="Workshops, chat, and shop management" />
+    <SectionHeader title={title} subtitle={subtitle} />
     <View style={styles.linksGrid}>
-      {PRODUCTHON_LINKS.map((link) => (
+      {links.map((link) => (
         <TouchableOpacity key={link.key} onPress={() => navigation.navigate(link.key)} style={styles.linkCardWrap}>
           <Card style={styles.linkCard}>
             <View style={styles.linkIconWrap}>
@@ -102,7 +108,8 @@ export default function EventsScreen({ navigation }) {
         </Card>
       )}
 
-      <ProducthonLinks navigation={navigation} />
+      <LinksGrid navigation={navigation} title="Producthon Admin" subtitle="Workshops, chat, and shop management" links={PRODUCTHON_LINKS} />
+      <LinksGrid navigation={navigation} title="Platform Admin" subtitle="Notifications and complaint handling" links={PLATFORM_LINKS} />
 
       <View style={styles.statsGrid}>
         <Card hero style={styles.statCard}>

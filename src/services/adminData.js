@@ -318,17 +318,46 @@ export async function updateWorkshopSlotPoints(slotId, points) {
 }
 
 // payment_devices' organization scoping doesn't have a clean "current admin's
-// organization" concept in this app yet (useRegionScope.js/useAdminRole.js
-// scope by region, not organization_id) — platform admins already see
-// everything unscoped elsewhere in this file, so when organizationId isn't
-// passed this simply returns every reader. Pass organizationId to narrow it
-// once that concept exists.
+// organization" concept in this app — readers are scoped by domain
+// membership via admin_can_view_user() at the RLS layer instead (see
+// supabase_migration_admin_hierarchy.sql), not by a client-side org filter.
+// When organizationId isn't passed this simply returns every reader the
+// caller's role/domain is allowed to see. Pass organizationId to narrow it
+// further.
 export async function getOrgReaders(organizationId) {
-  let query = supabase.from('payment_devices').select('id, label, mac_address, location, organization_id, reader_type');
+  // lat/lng/radius_m/last_seen_at were silently omitted here before —
+  // needed the payment_devices_select_all_if_admin RLS policy
+  // (supabase_migration_readers_admin.sql) to see any rows at all as an
+  // admin in the first place, which didn't exist until that migration.
+  let query = supabase.from('payment_devices').select(
+    'id, label, mac_address, location, organization_id, reader_type, lat, lng, radius_m, last_seen_at'
+  );
   if (organizationId) query = query.eq('organization_id', organizationId);
   const { data, error } = await query.order('label', { ascending: true });
 
   return { data: data || [], error };
+}
+
+export async function getReaderDetail(readerId) {
+  const [readerRes, tapsRes] = await Promise.all([
+    supabase.from('payment_devices').select('*').eq('id', readerId).maybeSingle(),
+    supabase.from('tap_logs').select('id, user_id, nfc_uid, tapped_at').eq('reader_id', readerId).order('tapped_at', { ascending: false }).limit(20),
+  ]);
+
+  return { data: readerRes.data, recentTaps: tapsRes.data || [], error: readerRes.error };
+}
+
+export async function updateReaderGeofence(readerId, { lat, lng, radiusM, label, location }) {
+  const { data, error } = await supabase.rpc('update_reader_geofence', {
+    reader_id: readerId,
+    lat: lat ?? null,
+    lng: lng ?? null,
+    radius_m: radiusM ?? null,
+    label: label ?? null,
+    location: location ?? null,
+  });
+
+  return { data, error };
 }
 
 export async function assignReaderToSlot(workshopSlotId, readerId, adminUserId) {
@@ -509,4 +538,304 @@ export async function deleteShopItem(id) {
     .maybeSingle();
 
   return { data, error };
+}
+
+// =========================
+// Admin hierarchy: appoint admins, domains
+// (supabase_migration_admin_hierarchy.sql / supabase_migration_admin_appoint.sql)
+// =========================
+
+// Find an existing account by email, to promote to an admin role. Appoint
+// flows never create new logins — the anon-key client can't do that.
+export async function searchProfileByEmail(email) {
+  const trimmed = (email || '').trim();
+  if (!trimmed) return { data: null, error: null };
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('user_id, full_name, email')
+    .ilike('email', trimmed)
+    .maybeSingle();
+
+  return { data, error };
+}
+
+// The RPC re-validates the caller's role server-side (never trust the
+// client-side canAssignRole check alone) — see appoint_admin() in
+// supabase_migration_admin_appoint.sql.
+export async function appointAdmin(targetUserId, newRole, targetDomainId = null) {
+  const { data, error } = await supabase.rpc('appoint_admin', {
+    target_user_id: targetUserId,
+    new_role: newRole,
+    target_domain_id: targetDomainId,
+  });
+
+  return { data, error };
+}
+
+export async function getDomains() {
+  const { data, error } = await supabase
+    .from('admin_domains')
+    .select('id, name, description, created_at')
+    .order('created_at', { ascending: true });
+
+  return { data: data || [], error };
+}
+
+export async function createDomain(name, description) {
+  const { data, error } = await supabase.rpc('create_admin_domain', { name, description });
+  return { data, error };
+}
+
+export async function getDomainMembers(domainId) {
+  const [membersRes, profilesRes] = await Promise.all([
+    supabase.from('admin_domain_members').select('user_id, added_at').eq('domain_id', domainId),
+    supabase.from('profiles').select('user_id, full_name, email, avatar_url'),
+  ]);
+
+  const profileByUser = oneByUserId(profilesRes.data);
+  const members = (membersRes.data || []).map((m) => ({
+    userId: m.user_id,
+    addedAt: m.added_at,
+    name: profileByUser[m.user_id]?.full_name || profileByUser[m.user_id]?.email || 'Unknown',
+    email: profileByUser[m.user_id]?.email,
+    avatarUrl: profileByUser[m.user_id]?.avatar_url,
+  }));
+
+  return { data: members, error: membersRes.error || profilesRes.error };
+}
+
+export async function addDomainMember(domainId, userId) {
+  const { error } = await supabase.rpc('add_domain_member', { domain_id: domainId, target_user_id: userId });
+  return { error };
+}
+
+export async function removeDomainMember(domainId, userId) {
+  const { error } = await supabase.rpc('remove_domain_member', { domain_id: domainId, target_user_id: userId });
+  return { error };
+}
+
+// =========================
+// Global notifications — admin broadcast banner
+// (supabase_migration_global_notifications.sql)
+// =========================
+
+// adminUserId comes from the caller (useAuth()'s state.user.authUserId), same
+// as every other write in this file (hideWorldChatMessage, muteWorldChatUser,
+// assignReaderToSlot, ...) — this file never calls supabase.auth.getUser()
+// itself, it trusts the auth context already threaded through the screen.
+export async function sendGlobalNotification(title, body, category, adminUserId) {
+  const { data, error } = await supabase
+    .from('global_notifications')
+    .insert([{ title: title?.trim(), body: body?.trim(), category, created_by: adminUserId }])
+    .select()
+    .maybeSingle();
+
+  return { data, error };
+}
+
+// =========================
+// Complaints — user-submitted issue reports
+// (supabase_migration_complaints.sql)
+// =========================
+
+export async function getComplaints({ status, category } = {}) {
+  let query = supabase
+    .from('complaints')
+    .select('id, submitted_by, category, description, status, admin_notes, resolved_by, resolved_at, created_at, updated_at')
+    .order('created_at', { ascending: false });
+
+  if (status) query = query.eq('status', status);
+  if (category) query = query.eq('category', category);
+
+  const { data, error } = await query;
+
+  const rows = data || [];
+  const userIds = [...new Set(rows.map((r) => r.submitted_by))];
+  const { data: profiles } = userIds.length
+    ? await supabase.from('profiles').select('user_id, full_name, email').in('user_id', userIds)
+    : { data: [] };
+  const profileByUser = oneByUserId(profiles);
+
+  const complaints = rows.map((r) => ({
+    ...r,
+    submitterName: profileByUser[r.submitted_by]?.full_name || profileByUser[r.submitted_by]?.email || 'Unknown user',
+    submitterEmail: profileByUser[r.submitted_by]?.email,
+  }));
+
+  return { data: complaints, error };
+}
+
+export async function updateComplaintStatus(complaintId, status, adminNotes, adminUserId) {
+  const payload = { status, admin_notes: adminNotes };
+  if (status === 'resolved') {
+    payload.resolved_by = adminUserId;
+    payload.resolved_at = new Date().toISOString();
+  }
+
+  const { data, error } = await supabase
+    .from('complaints')
+    .update(payload)
+    .eq('id', complaintId)
+    .select()
+    .maybeSingle();
+
+  return { data, error };
+}
+
+// =========================
+// Workshop redemption codes — admin-issued skill-point codes
+// (supabase_migration_workshop_codes.sql)
+// =========================
+
+// No ambiguous glyphs (0/O, 1/I) since these get read off a slide and typed
+// in by hand.
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateRedemptionCode(length = 6) {
+  let code = '';
+  for (let i = 0; i < length; i++) {
+    code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  }
+  return code;
+}
+
+export async function getWorkshopRedemptionCodes() {
+  const { data, error } = await supabase
+    .from('workshop_redemption_codes')
+    .select('id, code, event_slug, points, max_redemptions, redemption_count, is_active, created_by, created_at')
+    .order('created_at', { ascending: false });
+
+  return { data: data || [], error };
+}
+
+export async function createWorkshopRedemptionCode({ event_slug, points, max_redemptions }, adminUserId) {
+  // `code` is unique; retry a couple times with a fresh code on the
+  // vanishingly rare collision instead of surfacing a raw DB error.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await supabase
+      .from('workshop_redemption_codes')
+      .insert([{
+        code: generateRedemptionCode(),
+        event_slug: event_slug || null,
+        points,
+        max_redemptions: max_redemptions ?? null,
+        created_by: adminUserId,
+      }])
+      .select()
+      .maybeSingle();
+
+    if (!error || error.code !== '23505') return { data, error };
+  }
+
+  return { data: null, error: new Error('Could not generate a unique code — try again') };
+}
+
+export async function deactivateWorkshopRedemptionCode(codeId) {
+  const { data, error } = await supabase
+    .from('workshop_redemption_codes')
+    .update({ is_active: false })
+    .eq('id', codeId)
+    .select()
+    .maybeSingle();
+
+  return { data, error };
+}
+
+export async function getWorkshopCodeRedemptions(codeId) {
+  const { data, error } = await supabase
+    .from('workshop_code_redemptions')
+    .select('id, user_id, code_id, points_awarded, redeemed_at')
+    .eq('code_id', codeId)
+    .order('redeemed_at', { ascending: false });
+
+  const rows = data || [];
+  const userIds = [...new Set(rows.map((r) => r.user_id))];
+  const { data: profiles } = userIds.length
+    ? await supabase.from('profiles').select('user_id, full_name, email').in('user_id', userIds)
+    : { data: [] };
+  const profileByUser = oneByUserId(profiles);
+
+  const redemptions = rows.map((r) => ({
+    ...r,
+    userName: profileByUser[r.user_id]?.full_name || profileByUser[r.user_id]?.email || 'Unknown user',
+  }));
+
+  return { data: redemptions, error };
+}
+
+// =========================
+// Access blocks / org removal / ring blocking
+// (supabase_migration_access_blocks.sql)
+// =========================
+
+export async function getUserAccessBlocks(userId) {
+  const { data, error } = await supabase
+    .from('user_access_blocks')
+    .select('id, organization_id, reason, blocked_at, expires_at, unblocked_at')
+    .eq('user_id', userId)
+    .is('unblocked_at', null)
+    .order('blocked_at', { ascending: false });
+
+  return { data: data || [], error };
+}
+
+export async function blockUserAccess(targetUserId, { organizationId = null, reason, expiresAt = null } = {}) {
+  const { data, error } = await supabase.rpc('block_user_access', {
+    target_user_id: targetUserId,
+    organization_id: organizationId,
+    reason,
+    expires_at: expiresAt,
+  });
+  return { data, error };
+}
+
+export async function unblockUserAccess(blockId) {
+  const { error } = await supabase.rpc('unblock_user_access', { block_id: blockId });
+  return { error };
+}
+
+export async function removeOrgMember(targetUserId, organizationId) {
+  const { error } = await supabase.rpc('remove_org_member', { target_user_id: targetUserId, organization_id: organizationId });
+  return { error };
+}
+
+export async function blockRing(ringId, newStatus, reason) {
+  const { data, error } = await supabase.rpc('block_ring', { ring_id: ringId, new_status: newStatus, reason });
+  return { data, error };
+}
+
+// =========================
+// Producthon economy — "which skill points are allotted to whom and the
+// transactional process" (super admin visibility, Events section)
+// =========================
+
+export async function getSkillPointsOverview() {
+  const [accountsRes, profilesRes] = await Promise.all([
+    supabase.from('skill_points_accounts').select('user_id, balance, updated_at').order('balance', { ascending: false }),
+    supabase.from('profiles').select('user_id, full_name, email, avatar_url'),
+  ]);
+
+  const profileByUser = oneByUserId(profilesRes.data);
+  const accounts = (accountsRes.data || []).map((a) => ({
+    userId: a.user_id,
+    balance: a.balance,
+    updatedAt: a.updated_at,
+    name: profileByUser[a.user_id]?.full_name || profileByUser[a.user_id]?.email || 'Unknown user',
+    email: profileByUser[a.user_id]?.email,
+    avatarUrl: profileByUser[a.user_id]?.avatar_url,
+  }));
+
+  return { data: accounts, error: accountsRes.error || profilesRes.error };
+}
+
+export async function getSkillPointsLedger(userId) {
+  const { data, error } = await supabase
+    .from('skill_points_transactions')
+    .select('id, amount, reason, source, ref_id, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  return { data: data || [], error };
 }
