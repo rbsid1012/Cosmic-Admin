@@ -11,24 +11,7 @@ import ManageUsersScreen from '../screens/ManageUsersScreen';
 import PaymentsManagementScreen from '../screens/PaymentsManagementScreen';
 import RoleManagementScreen from '../screens/RoleManagementScreen';
 import EventsScreen from '../screens/EventsScreen';
-
-const LogoutScreen = () => {
-  const { signOut } = useAuth();
-
-  React.useEffect(() => {
-    const runLogout = async () => {
-      try {
-        await signOut?.();
-      } catch (e) {
-        console.error('Logout error:', e);
-      }
-    };
-
-    runLogout();
-  }, [signOut]);
-
-  return null;
-};
+import PlacesScreen from '../screens/PlacesScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -36,20 +19,24 @@ const renderTabIcon = (iconName) => ({ color, size, focused }) => (
   <Ionicons name={iconName} size={size || 19} color={color || '#000'} />
 );
 
+// 3-tier hierarchy: super_admin > sub_admin > domain_admin. A domain_admin
+// gets a scoped subset of Users/Rings/etc via that screen's own query
+// (admin_can_view_user() RLS already restricts the rows), not a separate
+// tab — same tabs, narrower data.
 export const AdminTabNavigator = () => {
   const { state } = useAuth();
   const role = state.user?.role?.toLowerCase?.() || '';
   const isSuperAdmin = role === 'super_admin';
-  const isCoAdmin = role === 'co_admin';
   const isSubAdmin = role === 'sub_admin';
-  const isESummitAdmin = role === 'e_summit_admin';
+  const isDomainAdmin = role === 'domain_admin';
+  const isStaffAdmin = isSuperAdmin || isSubAdmin;
 
   return (
     <Tab.Navigator
       screenOptions={{ headerShown: false }}
       tabBar={(props) => <AdminFloatingTabBar {...props} />}
     >
-      {(isSuperAdmin || isCoAdmin || isSubAdmin) && (
+      {(isStaffAdmin || isDomainAdmin) && (
         <Tab.Screen
           name="HomeTab"
           component={AdminDashboardScreen}
@@ -60,7 +47,7 @@ export const AdminTabNavigator = () => {
         />
       )}
 
-      {(isSuperAdmin || isCoAdmin) && (
+      {isStaffAdmin && (
         <Tab.Screen
           name="ManageUsersTab"
           component={ManageUsersScreen}
@@ -71,7 +58,7 @@ export const AdminTabNavigator = () => {
         />
       )}
 
-      {(isSuperAdmin || isCoAdmin) && (
+      {isStaffAdmin && (
         <Tab.Screen
           name="RingTab"
           component={RingsListScreen}
@@ -82,7 +69,7 @@ export const AdminTabNavigator = () => {
         />
       )}
 
-      {(isSuperAdmin || isCoAdmin) && (
+      {isStaffAdmin && (
         <Tab.Screen
           name="TransactionsTab"
           component={PaymentsManagementScreen}
@@ -93,7 +80,7 @@ export const AdminTabNavigator = () => {
         />
       )}
 
-      {isSuperAdmin && (
+      {isStaffAdmin && (
         <Tab.Screen
           name="RoleManagementTab"
           component={RoleManagementScreen}
@@ -104,7 +91,7 @@ export const AdminTabNavigator = () => {
         />
       )}
 
-      {(isSuperAdmin || isESummitAdmin) && (
+      {isSuperAdmin && (
         <Tab.Screen
           name="EventsTab"
           component={EventsScreen}
@@ -115,13 +102,16 @@ export const AdminTabNavigator = () => {
         />
       )}
 
-      {isESummitAdmin && (
+      {/* Places (physical locations) + the access readers assigned to
+          them — adding/removing places and (re)assigning readers is
+          super_admin only, same gating as Events. */}
+      {isSuperAdmin && (
         <Tab.Screen
-          name="LogoutTab"
-          component={LogoutScreen}
+          name="PlacesTab"
+          component={PlacesScreen}
           options={{
-            tabBarLabel: 'Logout',
-            tabBarIcon: renderTabIcon('log-out'),
+            tabBarLabel: 'Places',
+            tabBarIcon: renderTabIcon('location'),
           }}
         />
       )}

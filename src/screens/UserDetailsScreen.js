@@ -1,29 +1,67 @@
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Text, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { format, parseISO } from 'date-fns';
-import { getUserDetail } from '../services/adminData';
+import { getUserDetail, getUserAccessBlocks, blockUserAccess, unblockUserAccess } from '../services/adminData';
 import { ScreenWrapper } from '../components/ScreenWrapper';
 import { Card } from '../components/Card';
-import { InfoRow, SectionHeader, StatusBadge } from '../components/Badge';
+import { Button } from '../components/Button';
+import { InfoRow, SectionHeader, StatusBadge, Badge } from '../components/Badge';
 import AvatarInitials from '../components/AvatarInitials';
 import { theme } from '../theme/colors';
+import { useAuth } from '../context/AuthContext';
 
 export default function UserDetailsScreen({ route }) {
   const { userId } = route.params;
+  const { state } = useAuth();
+  // Blocking a user's platform-wide access is super_admin only — matches
+  // the spec's Super Admin bullet; sub_admin explicitly "cannot block any
+  // user or remove people from org."
+  const canBlock = state.user?.role === 'super_admin';
   const [user, setUser] = useState(null);
+  const [blocks, setBlocks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await getUserDetail(userId);
+    const [res, blocksRes] = await Promise.all([getUserDetail(userId), getUserAccessBlocks(userId)]);
     setUser(res.data);
+    setBlocks(blocksRes.data);
     setLoadError(res.error?.message || null);
     setLoading(false);
   }, [userId]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const activeBlock = blocks.find((b) => !b.organization_id);
+
+  const handleBlock = () => {
+    Alert.alert('Block access', `Block ${user.name}'s access to the platform?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Block',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          const { error } = await blockUserAccess(userId, { reason: 'Blocked by admin' });
+          setBusy(false);
+          if (error) { Alert.alert('Could not block', error.message); return; }
+          load();
+        },
+      },
+    ]);
+  };
+
+  const handleUnblock = async () => {
+    if (!activeBlock) return;
+    setBusy(true);
+    const { error } = await unblockUserAccess(activeBlock.id);
+    setBusy(false);
+    if (error) { Alert.alert('Could not unblock', error.message); return; }
+    load();
+  };
 
   if (loading) {
     return (
@@ -54,6 +92,27 @@ export default function UserDetailsScreen({ route }) {
           </View>
         </View>
       </Card>
+
+      {canBlock && (
+        <>
+          <SectionHeader title="Access" />
+          <Card>
+            <View style={styles.accessRow}>
+              {activeBlock ? (
+                <Badge text="Blocked" color={theme.colors.error} />
+              ) : (
+                <Badge text="Access OK" color={theme.colors.success} />
+              )}
+              {activeBlock ? (
+                <Button title={busy ? '…' : 'Unblock'} size="sm" variant="secondary" onPress={handleUnblock} disabled={busy} />
+              ) : (
+                <Button title={busy ? '…' : 'Block Access'} size="sm" variant="danger" onPress={handleBlock} disabled={busy} />
+              )}
+            </View>
+            {activeBlock?.reason && <Text style={styles.blockReason}>Reason: {activeBlock.reason}</Text>}
+          </Card>
+        </>
+      )}
 
       <SectionHeader title="User Information" />
       <Card>
@@ -100,6 +159,16 @@ const styles = StyleSheet.create({
     color: theme.colors.error,
     fontSize: theme.fonts.sizes.md,
     textAlign: 'center',
+  },
+  accessRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  blockReason: {
+    color: theme.colors.textSecondary,
+    fontSize: theme.fonts.sizes.sm,
+    marginTop: theme.spacing.sm,
   },
   headerRow: {
     flexDirection: 'row',

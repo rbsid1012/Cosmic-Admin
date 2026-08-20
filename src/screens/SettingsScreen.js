@@ -9,7 +9,11 @@ import { theme } from '../theme/colors';
 
 export default function SettingsScreen({ navigation }) {
   const { state, signOut } = useAuth();
-  const isAdmin = state?.user?.role === 'ADMIN' || state?.user?.role === 'SUPER_ADMIN';
+  // Roles are normalized lowercase (see AuthContext.js's normalizeRole) —
+  // this used to compare against uppercase literals ('ADMIN'/'SUPER_ADMIN'),
+  // so it never matched any real role and the admin-access card never showed.
+  const role = state?.user?.role;
+  const canManageAdmins = role === 'super_admin' || role === 'sub_admin';
 
   const handleLogout = async () => {
     try {
@@ -45,7 +49,7 @@ export default function SettingsScreen({ navigation }) {
   };
 
   const handleAdminAccess = () => {
-    navigation.navigate('AdminAccessControl');
+    navigation.navigate('AdminTabs', { screen: 'RoleManagementTab' });
   };
 
   return (
@@ -92,13 +96,13 @@ export default function SettingsScreen({ navigation }) {
         />
       </Card>
 
-      {/* Identity & Access Management (Admin only) */}
-      {isAdmin && (
+      {/* Identity & Access Management (Super/Sub admin only) */}
+      {canManageAdmins && (
         <>
           <SectionHeader title="Security & Access" />
           <Card onPress={handleAdminAccess} pressable>
             <Text style={styles.itemTitle}>Admin Access Control</Text>
-            <Text style={styles.itemSubtitle}>Manage sub-admins & permissions</Text>
+            <Text style={styles.itemSubtitle}>Appoint admins & manage domains</Text>
           </Card>
         </>
       )}

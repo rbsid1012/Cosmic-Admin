@@ -7,7 +7,7 @@ import { Card } from '../components/Card';
 import { SectionHeader } from '../components/Badge';
 import SegmentedToggle from '../components/SegmentedToggle';
 import { theme } from '../theme/colors';
-import { getProducthonConfig, updateChatEnabled } from '../services/adminData';
+import { getProducthonConfig, updateChatEnabled, updateProducthonFeaturesEnabled } from '../services/adminData';
 
 const formatTimestamp = (value) => {
   if (!value) return '—';
@@ -47,6 +47,18 @@ export default function ProducthonSettingsScreen() {
     setSaving(false);
   };
 
+  const handleFeaturesToggle = async (value) => {
+    const enabled = value === 'open';
+    setSaving(true);
+    setConfig((prev) => (prev ? { ...prev, features_enabled: enabled } : prev));
+    const { error } = await updateProducthonFeaturesEnabled(enabled);
+    if (error) {
+      setLoadError(error.message);
+      setConfig((prev) => (prev ? { ...prev, features_enabled: !enabled } : prev));
+    }
+    setSaving(false);
+  };
+
   if (loading) {
     return (
       <ScreenWrapper>
@@ -73,6 +85,19 @@ export default function ProducthonSettingsScreen() {
         </Card>
       ) : (
         <>
+          <Card style={styles.card}>
+            <Text style={styles.rowLabel}>Producthon Features</Text>
+            <Text style={styles.rowHint}>
+              Master switch — closes the whole Producthon section (Home & Events entry points, skill points, referrals, shop) for every user, independent of the schedule below.
+            </Text>
+            <SegmentedToggle
+              options={[{ label: 'Open', value: 'open' }, { label: 'Closed', value: 'closed' }]}
+              value={config.features_enabled === false ? 'closed' : 'open'}
+              onChange={handleFeaturesToggle}
+              style={{ marginTop: theme.spacing.md, alignSelf: 'flex-start' }}
+            />
+          </Card>
+
           <Card style={styles.card}>
             <Text style={styles.rowLabel}>World Chat</Text>
             <Text style={styles.rowHint}>

@@ -1,20 +1,26 @@
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Text, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { format, parseISO } from 'date-fns';
-import { getRingDetail } from '../services/adminData';
+import { getRingDetail, blockRing } from '../services/adminData';
 import { ScreenWrapper } from '../components/ScreenWrapper';
 import { Card } from '../components/Card';
+import { Button } from '../components/Button';
 import { StatusBadge, InfoRow, SectionHeader } from '../components/Badge';
 import AvatarInitials from '../components/AvatarInitials';
 import { theme } from '../theme/colors';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
 
 export default function RingDetailsScreen({ route, navigation }) {
   const { ringId } = route.params;
+  const { state } = useAuth();
+  // Blocking a ring is super_admin only per the spec.
+  const canBlock = state.user?.role === 'super_admin';
   const [ring, setRing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -25,6 +31,23 @@ export default function RingDetailsScreen({ route, navigation }) {
   }, [ringId]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const handleSetStatus = (newStatus, label) => {
+    Alert.alert(label, `Set this ring's status to "${newStatus}"?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Confirm',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          const { error } = await blockRing(ringId, newStatus, `${label} by admin`);
+          setBusy(false);
+          if (error) { Alert.alert('Could not update ring', error.message); return; }
+          load();
+        },
+      },
+    ]);
+  };
 
   if (loading) {
     return (
@@ -55,6 +78,22 @@ export default function RingDetailsScreen({ route, navigation }) {
         <Text style={styles.heroPrintedId}>{ring.printedId}</Text>
         <StatusBadge status={ring.status} size="md" />
       </Card>
+
+      {canBlock && (
+        <>
+          <SectionHeader title="Block Ring" />
+          <Card style={styles.blockActionsRow}>
+            {ring.status === 'active' ? (
+              <>
+                <Button title="Temp Block" size="sm" variant="warning" disabled={busy} onPress={() => handleSetStatus('temporarily_blocked', 'Temporarily block')} style={{ flex: 1, marginRight: theme.spacing.sm }} />
+                <Button title="Perm Block" size="sm" variant="danger" disabled={busy} onPress={() => handleSetStatus('permanently_blocked', 'Permanently block')} style={{ flex: 1 }} />
+              </>
+            ) : (
+              <Button title="Reactivate" size="sm" variant="secondary" disabled={busy} onPress={() => handleSetStatus('active', 'Reactivate')} style={{ flex: 1 }} />
+            )}
+          </Card>
+        </>
+      )}
 
       <SectionHeader title="Ring Details" />
       <Card>
@@ -91,6 +130,9 @@ const styles = StyleSheet.create({
     color: theme.colors.error,
     fontSize: theme.fonts.sizes.md,
     textAlign: 'center',
+  },
+  blockActionsRow: {
+    flexDirection: 'row',
   },
   heroCard: {
     alignItems: 'center',

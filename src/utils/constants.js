@@ -53,14 +53,3 @@ export const API_TIMEOUTS = {
   MEDIUM: 10000,
   LONG: 30000,
 };
-
-export const MOCK_ADMIN_ACCOUNTS = [
-  {
-    email: 'admin@cosmicattire.com',
-    password: 'AdminPass@2025',
-  },
-  {
-    email: 'admin@cosmic.io',
-    password: 'SecureAdmin#123',
-  },
-];

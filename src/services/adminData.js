@@ -379,6 +379,20 @@ export async function updateChatEnabled(enabled) {
   return { data, error };
 }
 
+// The kill switch for the whole Producthon feature set (customer app's Home/
+// Events entry points and ProducthonHome's own re-check both read this) —
+// separate from chat_enabled, which only gates world chat within Producthon.
+export async function updateProducthonFeaturesEnabled(enabled) {
+  const { data, error } = await supabase
+    .from('producthon_config')
+    .update({ features_enabled: enabled })
+    .eq('id', true)
+    .select()
+    .maybeSingle();
+
+  return { data, error };
+}
+
 export async function getWorldChatMessages(limit = 100) {
   // Moderation view: includes hidden messages, unlike the customer-facing feed.
   const { data, error } = await supabase
@@ -509,4 +523,270 @@ export async function deleteShopItem(id) {
     .maybeSingle();
 
   return { data, error };
+}
+
+// ─────────────────────────────────────────────────────
+// Places + access readers (supabase_migration_access_readers.sql,
+// supabase_migration_places.sql). Distinct from payment_devices/
+// getOrgReaders above — access_readers are door/access-control hardware,
+// not payment terminals. Every write goes through the RPCs (not a raw
+// table .update()) so places' organization_id/is_active can't be edited
+// outside the super_admin check + user_logs audit trail those functions
+// give — mirrors this file's own updateWorkshopSlotPoints-vs-assignReaderToSlot
+// split, but places has no raw-write RLS policy at all, so a raw .update()
+// here would 403 rather than silently work.
+// ─────────────────────────────────────────────────────
+
+export async function getOrganizations() {
+  const { data, error } = await supabase
+    .from('organizations')
+    .select('id, name')
+    .order('name', { ascending: true });
+
+  return { data: data || [], error };
+}
+
+export async function getPlaces() {
+  const [placesRes, orgsRes] = await Promise.all([
+    supabase.from('places').select('id, organization_id, name, lat, lng, address, is_active, created_at').eq('is_active', true).order('name', { ascending: true }),
+    supabase.from('organizations').select('id, name'),
+  ]);
+
+  const orgNameById = {};
+  for (const o of orgsRes.data || []) orgNameById[o.id] = o.name;
+
+  const places = (placesRes.data || []).map((p) => ({
+    ...p,
+    organizationName: orgNameById[p.organization_id] || 'Unknown org',
+  }));
+
+  return { data: places, error: placesRes.error || orgsRes.error };
+}
+
+export async function getPlaceDetail(placeId) {
+  const [placeRes, readersRes, tapsRes] = await Promise.all([
+    supabase.from('places').select('*').eq('id', placeId).maybeSingle(),
+    supabase.from('access_readers').select('id, label, mac_address').eq('place_id', placeId).order('label', { ascending: true }),
+    // Place logs: taps snapshotted with this place_id, most recent first —
+    // stays accurate even if a reader was later moved elsewhere (see
+    // supabase_migration_places.sql §3).
+    supabase.from('tap_logs').select('id, user_id, nfc_uid, reader_id, tapped_at').eq('place_id', placeId).order('tapped_at', { ascending: false }).limit(50),
+  ]);
+
+  const taps = tapsRes.data || [];
+  const userIds = [...new Set(taps.map((t) => t.user_id))];
+  const { data: profiles } = userIds.length
+    ? await supabase.from('profiles').select('user_id, full_name').in('user_id', userIds)
+    : { data: [] };
+  const nameByUser = oneByUserId(profiles);
+  const recentTaps = taps.map((t) => ({ ...t, userName: nameByUser[t.user_id]?.full_name || null }));
+
+  return {
+    data: placeRes.data,
+    assignedReaders: readersRes.data || [],
+    recentTaps,
+    error: placeRes.error || readersRes.error || tapsRes.error,
+  };
+}
+
+export async function createPlace({ organizationId, name, lat, lng, address }) {
+  const { data, error } = await supabase.rpc('create_place', {
+    p_organization_id: organizationId,
+    p_name: name,
+    p_lat: lat,
+    p_lng: lng,
+    p_address: address,
+  });
+
+  return { data, error };
+}
+
+export async function updatePlace(placeId, { name, lat, lng, address }) {
+  const { data, error } = await supabase.rpc('update_place', {
+    p_place_id: placeId,
+    p_name: name,
+    p_lat: lat,
+    p_lng: lng,
+    p_address: address,
+  });
+
+  return { data, error };
+}
+
+export async function removePlace(placeId) {
+  const { data, error } = await supabase.rpc('remove_place', { p_place_id: placeId });
+  return { data, error };
+}
+
+export async function getAccessReaders() {
+  const [readersRes, placesRes] = await Promise.all([
+    supabase.from('access_readers').select('id, label, mac_address, organization_id, place_id, last_seen_at').order('label', { ascending: true }),
+    supabase.from('places').select('id, name'),
+  ]);
+
+  const placeNameById = {};
+  for (const p of placesRes.data || []) placeNameById[p.id] = p.name;
+
+  const readers = (readersRes.data || []).map((r) => ({
+    ...r,
+    placeName: r.place_id ? placeNameById[r.place_id] || 'Unknown place' : null,
+  }));
+
+  return { data: readers, error: readersRes.error || placesRes.error };
+}
+
+export async function getAccessReaderDetail(readerId) {
+  const [readerRes, tapsRes] = await Promise.all([
+    supabase.from('access_readers').select('*').eq('id', readerId).maybeSingle(),
+    supabase.from('tap_logs').select('id, user_id, nfc_uid, tapped_at').eq('reader_id', readerId).order('tapped_at', { ascending: false }).limit(50),
+  ]);
+
+  let place = null;
+  if (readerRes.data?.place_id) {
+    const { data } = await supabase.from('places').select('id, name').eq('id', readerRes.data.place_id).maybeSingle();
+    place = data || null;
+  }
+
+  const taps = tapsRes.data || [];
+  const userIds = [...new Set(taps.map((t) => t.user_id))];
+  const { data: profiles } = userIds.length
+    ? await supabase.from('profiles').select('user_id, full_name').in('user_id', userIds)
+    : { data: [] };
+  const nameByUser = oneByUserId(profiles);
+  const recentTaps = taps.map((t) => ({ ...t, userName: nameByUser[t.user_id]?.full_name || null }));
+
+  return { data: readerRes.data, place, recentTaps, error: readerRes.error || tapsRes.error };
+}
+
+// Covers both "assign an unassigned reader" and "shift/switch an already-
+// assigned reader to a different place" — same RPC either way (see
+// supabase_migration_places.sql).
+export async function assignReaderToPlace(readerId, placeId) {
+  const { data, error } = await supabase.rpc('assign_reader_to_place', {
+    p_reader_id: readerId,
+    p_place_id: placeId,
+  });
+
+  return { data, error };
+}
+
+export async function unassignReaderFromPlace(readerId) {
+  const { data, error } = await supabase.rpc('unassign_reader_from_place', { p_reader_id: readerId });
+  return { data, error };
+}
+
+// Direct table write, not an RPC — access_readers already has a
+// super_admin-only RLS update policy (access_readers_update_all_if_super_admin,
+// supabase_migration_access_readers.sql), so this is covered the same way
+// updateWorkshopSlotPoints above is: RLS is the real gate, no extra
+// SECURITY DEFINER function needed for a single plain-text column.
+export async function updateReaderLabel(readerId, label) {
+  const { data, error } = await supabase
+    .from('access_readers')
+    .update({ label: label || null, updated_at: new Date().toISOString() })
+    .eq('id', readerId)
+    .select()
+    .maybeSingle();
+
+  return { data, error };
+}
+
+// ─────────────────────────────────────────────────────
+// Reader time-slot attendance (supabase_migration_reader_attendance.sql).
+// Crediting itself happens entirely via a DB trigger on tap_logs — nothing
+// here writes to reader_attendance directly, it's read-only from the app.
+// ─────────────────────────────────────────────────────
+
+export async function getReaderTimeSlots(readerId) {
+  const { data, error } = await supabase
+    .from('reader_time_slots')
+    .select('id, reader_id, label, start_at, end_at, created_at')
+    .eq('reader_id', readerId)
+    .order('start_at', { ascending: true });
+
+  if (error) return { data: [], error };
+
+  // One extra query per slot for its credited count — reader_time_slots
+  // has no FK to reader_attendance to embed, and this list is small
+  // (a reader's own slots), so N+1 here is a non-issue.
+  const withCounts = await Promise.all(
+    (data || []).map(async (slot) => {
+      const { count } = await supabase
+        .from('reader_attendance')
+        .select('id', { count: 'exact', head: true })
+        .eq('slot_id', slot.id);
+      return { ...slot, attendanceCount: count || 0 };
+    })
+  );
+
+  return { data: withCounts, error: null };
+}
+
+export async function createReaderTimeSlot(readerId, { startAt, endAt, label }) {
+  const { data, error } = await supabase.rpc('create_reader_time_slot', {
+    p_reader_id: readerId,
+    p_start_at: startAt,
+    p_end_at: endAt,
+    p_label: label || null,
+  });
+
+  return { data, error };
+}
+
+export async function removeReaderTimeSlot(slotId) {
+  const { error } = await supabase.rpc('remove_reader_time_slot', { p_slot_id: slotId });
+  return { error };
+}
+
+// Every time slot across every reader, for the dedicated Attendance view —
+// getReaderTimeSlots above is scoped to one reader's own detail screen.
+// Batches the attendance count in one query instead of one-per-slot.
+export async function getAllTimeSlots() {
+  const [slotsRes, readersRes, placesRes, attendanceRes] = await Promise.all([
+    supabase.from('reader_time_slots').select('id, reader_id, label, start_at, end_at, created_at').order('start_at', { ascending: true }),
+    supabase.from('access_readers').select('id, label, mac_address, place_id'),
+    supabase.from('places').select('id, name'),
+    supabase.from('reader_attendance').select('slot_id'),
+  ]);
+
+  const error = slotsRes.error || readersRes.error || placesRes.error || attendanceRes.error;
+  if (error) return { data: [], error };
+
+  const readerById = {};
+  for (const r of readersRes.data || []) readerById[r.id] = r;
+  const placeNameById = {};
+  for (const p of placesRes.data || []) placeNameById[p.id] = p.name;
+  const countBySlot = {};
+  for (const a of attendanceRes.data || []) countBySlot[a.slot_id] = (countBySlot[a.slot_id] || 0) + 1;
+
+  const slots = (slotsRes.data || []).map((s) => {
+    const reader = readerById[s.reader_id];
+    return {
+      ...s,
+      readerLabel: reader?.label || reader?.mac_address || 'Unknown reader',
+      placeName: reader?.place_id ? placeNameById[reader.place_id] || null : null,
+      attendanceCount: countBySlot[s.id] || 0,
+    };
+  });
+
+  return { data: slots, error: null };
+}
+
+export async function getSlotAttendance(slotId) {
+  const { data, error } = await supabase
+    .from('reader_attendance')
+    .select('id, user_id, credited_at')
+    .eq('slot_id', slotId)
+    .order('credited_at', { ascending: false });
+
+  if (error) return { data: [], error };
+
+  const rows = data || [];
+  const userIds = [...new Set(rows.map((r) => r.user_id))];
+  const { data: profiles } = userIds.length
+    ? await supabase.from('profiles').select('user_id, full_name').in('user_id', userIds)
+    : { data: [] };
+  const nameByUser = oneByUserId(profiles);
+
+  return { data: rows.map((r) => ({ ...r, userName: nameByUser[r.user_id]?.full_name || null })), error: null };
 }

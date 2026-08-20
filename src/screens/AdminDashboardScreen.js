@@ -122,6 +122,24 @@ export default function AdminDashboardScreen() {
           </View>
           <Text style={styles.actionLabel}>Refresh</Text>
         </TouchableOpacity>
+
+        {state.user?.role === 'super_admin' && (
+          <TouchableOpacity onPress={() => navigation.jumpTo?.('PlacesTab') || navigation.navigate?.('PlacesTab')} style={styles.quadTile}>
+            <View style={[styles.actionIconChip, { backgroundColor: `${theme.colors.info}22` }]}>
+              <Ionicons name="hardware-chip" size={26} color={theme.colors.info} />
+            </View>
+            <Text style={styles.actionLabel}>Places & Readers</Text>
+          </TouchableOpacity>
+        )}
+
+        {state.user?.role === 'super_admin' && (
+          <TouchableOpacity onPress={() => navigation.navigate?.('ProducthonEconomy')} style={styles.quadTile}>
+            <View style={[styles.actionIconChip, { backgroundColor: `${theme.colors.primary}22` }]}>
+              <Ionicons name="trophy" size={26} color={theme.colors.primary} />
+            </View>
+            <Text style={styles.actionLabel}>Skill Points</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Alerts & Warnings */}

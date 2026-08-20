@@ -42,7 +42,7 @@ export default function UsersListScreen({ navigation }) {
 
   // Keep Welcome Admin visibility in sync with auth state
   useEffect(() => {
-    const allowed = authUser && (authUser.role === 'super_admin' || authUser.role === 'co_admin');
+    const allowed = authUser && (authUser.role === 'super_admin' || authUser.role === 'sub_admin');
     setShowWelcomeAdmin(Boolean(allowed));
   }, [authUser]);
 

@@ -3,45 +3,60 @@ import databaseService, { supabase } from '../services/supabaseDatabase';
 
 export const AuthContext = createContext();
 
+// Mirrors the 3-tier hierarchy enforced server-side by appoint_admin() /
+// admin_can_view_user() (supabase_migration_admin_hierarchy.sql +
+// supabase_migration_admin_appoint.sql). These arrays only gate UI —
+// the RPCs/RLS are the real enforcement, so a stale or tampered client
+// value here can't grant anything for real.
 const ROLE_PERMISSIONS = {
   super_admin: [
     'user:read',
     'user:write',
     'user:suspend',
+    'user:block',
+    'user:remove_from_org',
     'ring:read',
     'ring:write',
     'ring:override',
+    'ring:block',
     'wallet:read',
     'wallet:write',
     'logs:read',
     'role:manage',
-    'esummit:read',
-  ],
-  co_admin: [
-    'user:read',
-    'user:write',
-    'user:suspend',
-    'ring:read',
-    'ring:write',
-    'wallet:read',
-    'wallet:write',
-    'logs:read',
+    'domain:manage',
+    'complaint:raise',
+    'complaint:resolve',
+    'chat:toggle',
+    'reader:manage',
+    'notification:send',
+    'skillpoints:read',
   ],
   sub_admin: [
-    'dashboard:read',
+    'user:read',
+    'ring:read',
+    'wallet:read',
+    'logs:read',
+    'domain:manage',
+    'complaint:raise',
+    'complaint:resolve',
   ],
-  e_summit_admin: [
-    'esummit:read',
+  domain_admin: [
+    'complaint:raise',
+    'complaint:resolve',
+    'user:block_in_domain',
   ],
 };
 
 const normalizeRole = (role) => role?.toLowerCase?.() || '';
 const resolvePermissions = (role) => ROLE_PERMISSIONS[normalizeRole(role)] || [];
+// UI-side mirror of appoint_admin()'s tiered rule: super_admin can appoint
+// sub_admin/domain_admin (never another super_admin); sub_admin can only
+// appoint domain_admin; domain_admin can't appoint anyone.
 const canAssignRole = (currentRole, targetRole) => {
   const safeCurrent = normalizeRole(currentRole);
   const safeTarget = normalizeRole(targetRole);
-  if (safeCurrent === 'super_admin') return true;
-  if (safeCurrent === 'co_admin') return safeTarget === 'sub_admin';
+  if (safeCurrent === 'super_admin') return safeTarget === 'sub_admin' || safeTarget === 'domain_admin';
+  if (safeCurrent === 'sub_admin') return safeTarget === 'domain_admin';
   return false;
 };
 
@@ -52,6 +67,7 @@ const toAppUser = (adminRow, authUser, avatarUrl) => ({
   email: adminRow.email || authUser?.email,
   name: adminRow.full_name || (adminRow.email || authUser?.email || '').split('@')[0],
   role: normalizeRole(adminRow.role),
+  domainId: adminRow.domain_id || null,
   permissions: resolvePermissions(adminRow.role),
   avatarUrl: avatarUrl || null,
   loginTime: new Date().toISOString(),
